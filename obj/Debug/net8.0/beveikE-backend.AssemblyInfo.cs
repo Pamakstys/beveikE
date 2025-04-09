@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("beveikE-backend")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+1955f1fb2a39c0d2862faa1847babbbf378ff372")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+48995bc97f5a3e28fd3bfc14021f78207d6918e1")]
 [assembly: System.Reflection.AssemblyProductAttribute("beveikE-backend")]
 [assembly: System.Reflection.AssemblyTitleAttribute("beveikE-backend")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
