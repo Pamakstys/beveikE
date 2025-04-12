@@ -12,13 +12,21 @@ public class BookController : ControllerBase{
     public BookController(MySqlConnection connection){
         _connection = connection;
     }
-    [HttpGet("get-books")]
-    public async Task<ActionResult<List<Book>>> GetBooks()
+
+    public class GetBooksRequest
+    {
+        public int Status { get; set; }
+    }
+
+    [HttpPost("get-books")]
+    public async Task<ActionResult<List<Book>>> GetBooks([FromBody] GetBooksRequest request)
     {
         var books = new List<Book>();
         
         await _connection.OpenAsync();
-        var command = new MySqlCommand("SELECT * FROM knyga", _connection);
+        string query = "SELECT * FROM knyga WHERE statusas = @status";
+        var command = new MySqlCommand(query, _connection);
+        command.Parameters.AddWithValue("@status", request.Status);
         var reader = await command.ExecuteReaderAsync();
         
         while (await reader.ReadAsync())
@@ -43,6 +51,33 @@ public class BookController : ControllerBase{
         return Ok(books);
     }
 
-    
-
+    [HttpPut("update-book")]
+    public async Task<ActionResult<String>> UpdateBook([FromBody] BookUpdateDTO bookUpdate)
+    {
+        var command = new MySqlCommand("SELECT * FROM knyga WHERE id_Knyga = @id", _connection);
+        command.Parameters.AddWithValue("@id", bookUpdate.Id);
+        await _connection.OpenAsync();
+        var reader = await command.ExecuteReaderAsync();
+        if (!reader.HasRows)
+        {
+            await reader.CloseAsync();
+            return NotFound($"Book with ID {bookUpdate.Id} not found");
+        }
+        await reader.CloseAsync();
+        command = new MySqlCommand(@"
+            UPDATE knyga 
+            SET reitingas = @reitingas,
+                kaina = @kaina,
+                likutis = @likutis,
+                id_Knygos_statusas = @statusas
+            WHERE id_Knyga = @id", _connection);
+            
+        command.Parameters.AddWithValue("@reitingas", bookUpdate.Reitingas);
+        command.Parameters.AddWithValue("@kaina", bookUpdate.Kaina);
+        command.Parameters.AddWithValue("@likutis", bookUpdate.Likutis);
+        command.Parameters.AddWithValue("@statusas", bookUpdate.Statusas);
+        command.Parameters.AddWithValue("@id", bookUpdate.Id);
+        await command.ExecuteNonQueryAsync();
+        return Ok("ok");
+    }
 }
