@@ -1,49 +1,66 @@
+namespace beveikE_backend.Controllers;
+
 using Microsoft.AspNetCore.Mvc;
 using MySqlConnector;
 
-namespace beveikE_backend.Controllers
-{
-    [ApiController]
-    [Route("api/test")]
-    public class TestController : ControllerBase
+
+[ApiController]
+[Route("api/test")]
+public class TestController : ControllerBase{
+    private readonly MySqlConnection _connection;
+    public TestController(MySqlConnection connection){
+        _connection = connection;
+    }
+
+
+    public async Task<List<Zanras>> GetZanrai()
     {
-        [HttpGet]
-        public IActionResult Get()
+        var zanrai = new List<Zanras>();
+        
+        await _connection.OpenAsync();
+        var command = new MySqlCommand("SELECT * FROM žanras", _connection);
+        var reader = await command.ExecuteReaderAsync();
+        
+        while (await reader.ReadAsync())
         {
-            var connection = new MySqlConnection("Server=localhost;Database=beveike;Uid=root;Pwd=867225703;");
-            connection.Open();
-            var command = new MySqlCommand("SELECT * FROM žanras", connection);
-            var reader = command.ExecuteReader();
-            while (reader.Read())
-                {
-                    Console.WriteLine(reader["pavadinimas"]);
-                }
-
-            return Ok("TestController is working!");
+            Zanras zanras = new Zanras
+            {
+                Id = Convert.ToInt32(reader["id_Žanras"]),
+                Pavadinimas = reader["pavadinimas"].ToString()!
+            };
+            zanrai.Add(zanras);
         }
-
-        [HttpGet("{id}")]
-        public IActionResult GetById(int id)
+        await reader.CloseAsync();
+        return zanrai;
+    }
+    [HttpGet]
+    public IActionResult Get()
+    {
+        var zanrai = GetZanrai().Result;
+        foreach (var zanras in zanrai)
         {
-            return Ok($"You requested item with ID: {id}");
+            Console.WriteLine(zanras.Pavadinimas);
         }
-
-        [HttpPost]
-        public IActionResult Post([FromBody] object data)
-        {
-            return Created("", data);
-        }
-
-        [HttpPut("{id}")]
-        public IActionResult Put(int id, [FromBody] object data)
-        {
-            return Ok($"Updated item with ID: {id}");
-        }
-
-        [HttpDelete("{id}")]
-        public IActionResult Delete(int id)
-        {
-            return Ok($"Deleted item with ID: {id}");
-        }
+        return Ok(zanrai);
+    }
+    [HttpGet("{id}")]
+    public IActionResult GetById(int id)
+    {
+        return Ok($"You requested item with ID: {id}");
+    }
+    [HttpPost]
+    public IActionResult Post([FromBody] object data)
+    {
+        return Created("", data);
+    }
+    [HttpPut("{id}")]
+    public IActionResult Put(int id, [FromBody] object data)
+    {
+        return Ok($"Updated item with ID: {id}");
+    }
+    [HttpDelete("{id}")]
+    public IActionResult Delete(int id)
+    {
+        return Ok($"Deleted item with ID: {id}");
     }
 }
