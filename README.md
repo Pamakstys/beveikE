@@ -1,0 +1,2 @@
+BeveikE-backend
+dotnet run
