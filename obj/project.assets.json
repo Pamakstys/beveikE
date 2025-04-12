@@ -447,19 +447,19 @@
     ]
   },
   "packageFolders": {
-    "C:\\Users\\as\\.nuget\\packages\\": {}
+    "C:\\Users\\ariju\\.nuget\\packages\\": {}
   },
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "C:\\Users\\as\\Desktop\\projects\\beveikE\\beveikE-backend\\beveikE-backend.csproj",
+      "projectUniqueName": "C:\\Users\\ariju\\Desktop\\Irankiu Projektas\\beveikE-backend\\beveikE-backend.csproj",
       "projectName": "beveikE-backend",
-      "projectPath": "C:\\Users\\as\\Desktop\\projects\\beveikE\\beveikE-backend\\beveikE-backend.csproj",
-      "packagesPath": "C:\\Users\\as\\.nuget\\packages\\",
-      "outputPath": "C:\\Users\\as\\Desktop\\projects\\beveikE\\beveikE-backend\\obj\\",
+      "projectPath": "C:\\Users\\ariju\\Desktop\\Irankiu Projektas\\beveikE-backend\\beveikE-backend.csproj",
+      "packagesPath": "C:\\Users\\ariju\\.nuget\\packages\\",
+      "outputPath": "C:\\Users\\ariju\\Desktop\\Irankiu Projektas\\beveikE-backend\\obj\\",
       "projectStyle": "PackageReference",
       "configFilePaths": [
-        "C:\\Users\\as\\AppData\\Roaming\\NuGet\\NuGet.Config",
+        "C:\\Users\\ariju\\AppData\\Roaming\\NuGet\\NuGet.Config",
         "C:\\Program Files (x86)\\NuGet\\Config\\Microsoft.VisualStudio.Offline.config"
       ],
       "originalTargetFrameworks": [
@@ -515,7 +515,7 @@
             "privateAssets": "all"
           }
         },
-        "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\8.0.403/PortableRuntimeIdentifierGraph.json"
+        "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\8.0.400/PortableRuntimeIdentifierGraph.json"
       }
     }
   }
