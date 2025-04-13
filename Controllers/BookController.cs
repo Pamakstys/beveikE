@@ -1,5 +1,6 @@
 namespace beveikE_backend.Controllers;
 
+using beveikE_backend.DTO;
 using beveikE_backend.Models;
 using Microsoft.AspNetCore.Mvc;
 using MySqlConnector;
@@ -13,9 +14,33 @@ public class BookController : ControllerBase{
         _connection = connection;
     }
 
-    public class GetBooksRequest
-    {
-        public int Status { get; set; }
+    [HttpPost("get-book")]
+    public async Task<ActionResult<Book>> GetBook([FromBody] BookIdDTO bookId){
+        var command = new MySqlCommand("SELECT * FROM knyga WHERE id_Knyga = @id", _connection);
+        command.Parameters.AddWithValue("@id", bookId.Id);
+        await _connection.OpenAsync();
+        var reader = await command.ExecuteReaderAsync();
+        if (!reader.HasRows)
+        {
+            await reader.CloseAsync();
+            return NotFound($"Book with ID {bookId.Id} not found");
+        }
+        await reader.ReadAsync();
+        Book book = new Book
+        {
+            Id = Convert.ToInt32(reader["id_Knyga"]),
+            Pavadinimas = reader["pavadinimas"].ToString()!,
+            Autorius = reader["autorius"].ToString()!,
+            Reitingas = Convert.ToDouble(reader["reitingas"]),
+            Kaina = Convert.ToDouble(reader["kaina"]),
+            Ilgis = Convert.ToDouble(reader["ilgis"]),
+            Plotis = Convert.ToDouble(reader["plotis"]),
+            Aukstis = Convert.ToDouble(reader["aukštis"]),
+            Statusas = (Knygos_statusas)Convert.ToInt32(reader["statusas"]),
+        };
+        
+        await reader.CloseAsync();
+        return Ok(book);
     }
 
     [HttpPost("get-books")]
@@ -38,7 +63,6 @@ public class BookController : ControllerBase{
                 Autorius = reader["autorius"].ToString()!,
                 Reitingas = Convert.ToDouble(reader["reitingas"]),
                 Kaina = Convert.ToDouble(reader["kaina"]),
-                Likutis = Convert.ToInt32(reader["likutis"]),
                 Ilgis = Convert.ToDouble(reader["ilgis"]),
                 Plotis = Convert.ToDouble(reader["plotis"]),
                 Aukstis = Convert.ToDouble(reader["aukštis"]),
@@ -51,8 +75,48 @@ public class BookController : ControllerBase{
         return Ok(books);
     }
 
+    [HttpPost("register-book")]
+    public async Task<IActionResult> RegisterBook([FromBody] BookIdDTO bookId){
+        var command = new MySqlCommand("SELECT * FROM knyga WHERE id_Knyga = @id AND statusas = 4", _connection);
+        command.Parameters.AddWithValue("@id", bookId.Id);
+        await _connection.OpenAsync();
+        var reader = await command.ExecuteReaderAsync();
+        if (!reader.HasRows)
+        {
+            await reader.CloseAsync();
+            return NotFound($"Unregistered book with ID {bookId.Id} not found");
+        }
+        await reader.CloseAsync();
+
+        string query = "UPDATE knyga SET statusas = 5 WHERE id_Knyga = @id";
+        command = new MySqlCommand(query, _connection);
+        command.Parameters.AddWithValue("@id", bookId.Id);
+        await command.ExecuteReaderAsync();
+        return Ok("Book registered successfully");
+    }
+
+    [HttpPost("delete")]
+    public async Task<IActionResult> DeleteBook([FromBody] BookIdDTO bookId)
+    {
+        var command = new MySqlCommand("SELECT * FROM knyga WHERE id_Knyga = @id", _connection);
+        command.Parameters.AddWithValue("@id", bookId.Id);
+        await _connection.OpenAsync();
+        var reader = await command.ExecuteReaderAsync();
+        if (!reader.HasRows)
+        {
+            await reader.CloseAsync();
+            return NotFound($"Book with ID {bookId.Id} not found");
+        }
+        await reader.CloseAsync();
+
+        command = new MySqlCommand("DELETE FROM knyga WHERE id_Knyga = @id", _connection);
+        command.Parameters.AddWithValue("@id", bookId.Id);
+        await command.ExecuteNonQueryAsync();
+        return Ok("Book deleted");
+    }
+
     [HttpPut("update-book")]
-    public async Task<ActionResult<String>> UpdateBook([FromBody] BookUpdateDTO bookUpdate)
+    public async Task<IActionResult> UpdateBook([FromBody] BookUpdateDTO bookUpdate)
     {
         var command = new MySqlCommand("SELECT * FROM knyga WHERE id_Knyga = @id", _connection);
         command.Parameters.AddWithValue("@id", bookUpdate.Id);
@@ -63,21 +127,25 @@ public class BookController : ControllerBase{
             await reader.CloseAsync();
             return NotFound($"Book with ID {bookUpdate.Id} not found");
         }
+        if(bookUpdate.Reitingas < 0 || bookUpdate.Reitingas > 10)
+        {
+            await reader.CloseAsync();
+            return BadRequest(new { message = "Reitingas turi būti tarp 0 ir 10" });
+        }
+
         await reader.CloseAsync();
         command = new MySqlCommand(@"
             UPDATE knyga 
             SET reitingas = @reitingas,
                 kaina = @kaina,
-                likutis = @likutis,
-                id_Knygos_statusas = @statusas
+                statusas = @statusas
             WHERE id_Knyga = @id", _connection);
             
         command.Parameters.AddWithValue("@reitingas", bookUpdate.Reitingas);
         command.Parameters.AddWithValue("@kaina", bookUpdate.Kaina);
-        command.Parameters.AddWithValue("@likutis", bookUpdate.Likutis);
         command.Parameters.AddWithValue("@statusas", bookUpdate.Statusas);
         command.Parameters.AddWithValue("@id", bookUpdate.Id);
         await command.ExecuteNonQueryAsync();
-        return Ok("ok");
+        return Ok("Book updated successfully");
     }
 }
