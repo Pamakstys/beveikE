@@ -14,8 +14,8 @@ public class BookController : ControllerBase{
         _connection = connection;
     }
 
-    [HttpPost("get-book")]
-    public async Task<ActionResult<Book>> GetBook([FromBody] BookIdDTO bookId){
+    [HttpPost("find-book")]
+    public async Task<ActionResult<Book>> FindBook([FromBody] BookIdDTO bookId){
         var command = new MySqlCommand("SELECT * FROM knyga WHERE id_Knyga = @id", _connection);
         command.Parameters.AddWithValue("@id", bookId.Id);
         await _connection.OpenAsync();
@@ -43,8 +43,40 @@ public class BookController : ControllerBase{
         return Ok(book);
     }
 
-    [HttpPost("get-books")]
-    public async Task<ActionResult<List<Book>>> GetBooks([FromBody] GetBooksRequest request)
+    [HttpPost("find-unregistered-books")]
+    public async Task<ActionResult<List<Book>>> FindUnregisteredBooks([FromBody] GetBooksRequest request)
+    {
+        var books = new List<Book>();
+        
+        await _connection.OpenAsync();
+        string query = "SELECT * FROM knyga WHERE statusas = @status";
+        var command = new MySqlCommand(query, _connection);
+        command.Parameters.AddWithValue("@status", request.Status);
+        var reader = await command.ExecuteReaderAsync();
+        
+        while (await reader.ReadAsync())
+        {
+            Book book = new Book
+            {
+                Id = Convert.ToInt32(reader["id_Knyga"]),
+                Pavadinimas = reader["pavadinimas"].ToString()!,
+                Autorius = reader["autorius"].ToString()!,
+                Reitingas = Convert.ToDouble(reader["reitingas"]),
+                Kaina = Convert.ToDouble(reader["kaina"]),
+                Ilgis = Convert.ToDouble(reader["ilgis"]),
+                Plotis = Convert.ToDouble(reader["plotis"]),
+                Aukstis = Convert.ToDouble(reader["aukštis"]),
+                Statusas = (Knygos_statusas)Convert.ToInt32(reader["statusas"]),
+            };
+            
+            books.Add(book);
+        }
+        await reader.CloseAsync();
+        return Ok(books);
+    }
+
+    [HttpPost("find-books")]
+    public async Task<ActionResult<List<Book>>> FindBooks([FromBody] GetBooksRequest request)
     {
         var books = new List<Book>();
         
@@ -95,8 +127,8 @@ public class BookController : ControllerBase{
         return Ok("Book registered successfully");
     }
 
-    [HttpPost("delete")]
-    public async Task<IActionResult> DeleteBook([FromBody] BookIdDTO bookId)
+    [HttpDelete("delete")]
+    public async Task<IActionResult> Delete([FromBody] BookIdDTO bookId)
     {
         var command = new MySqlCommand("SELECT * FROM knyga WHERE id_Knyga = @id", _connection);
         command.Parameters.AddWithValue("@id", bookId.Id);
@@ -115,8 +147,8 @@ public class BookController : ControllerBase{
         return Ok("Book deleted");
     }
 
-    [HttpPut("update-book")]
-    public async Task<IActionResult> UpdateBook([FromBody] BookUpdateDTO bookUpdate)
+    [HttpPost("edit-book")]
+    public async Task<IActionResult> EditBook([FromBody] BookUpdateDTO bookUpdate)
     {
         var command = new MySqlCommand("SELECT * FROM knyga WHERE id_Knyga = @id", _connection);
         command.Parameters.AddWithValue("@id", bookUpdate.Id);
