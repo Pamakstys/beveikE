@@ -1,17 +1,20 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace beveikE_backend.Models;
 
 public class Book
 {
-    public int Id { get; set; }
-    public string Pavadinimas { get; set; } = string.Empty;
-    public string Autorius { get; set; } = string.Empty;
-    public double Reitingas { get; set; }
-    public double Kaina { get; set; }
-    public int Likutis { get; set; }
-    public double Ilgis { get; set; }
-    public double Plotis { get; set; }
-    public double Aukstis { get; set; }
-    public Knygos_statusas Statusas { get; set; } 
+    [Key]
+    public int id_Knyga { get; set; }
+    public string? Pavadinimas { get; set; } = string.Empty;
+    public string? Autorius { get; set; } = string.Empty;
+    public double? Reitingas { get; set; }
+    public double? Kaina { get; set; }
+    public int? Likutis { get; set; }
+    public double? Ilgis { get; set; }
+    public double? Plotis { get; set; }
+    public double? Aukštis { get; set; }
+    public Knygos_statusas? Statusas { get; set; } 
 }
 public enum Knygos_statusas
 {

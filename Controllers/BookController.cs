@@ -2,150 +2,103 @@ namespace beveikE_backend.Controllers;
 
 using beveikE_backend.DTO;
 using beveikE_backend.Models;
+using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 using MySqlConnector;
 
 
 [ApiController]
 [Route("api/books")]
 public class BookController : ControllerBase{
-    private readonly MySqlConnection _connection;
-    public BookController(MySqlConnection connection){
-        _connection = connection;
+    private readonly AppDbContext _context;
+    public BookController(AppDbContext context)
+    {
+        _context = context;
     }
 
-    [HttpPost("get-book")]
-    public async Task<ActionResult<Book>> GetBook([FromBody] BookIdDTO bookId){
-        var command = new MySqlCommand("SELECT * FROM knyga WHERE id_Knyga = @id", _connection);
-        command.Parameters.AddWithValue("@id", bookId.Id);
-        await _connection.OpenAsync();
-        var reader = await command.ExecuteReaderAsync();
-        if (!reader.HasRows)
+    [HttpPost("find-book")]
+    public async Task<IActionResult> FindBook([FromBody] BookIdDTO bookId){
+        var book = await _context.Knyga.FirstOrDefaultAsync(b => b.id_Knyga == bookId.Id);
+        if (book == null)
         {
-            await reader.CloseAsync();
             return NotFound($"Book with ID {bookId.Id} not found");
         }
-        await reader.ReadAsync();
-        Book book = new Book
-        {
-            Id = Convert.ToInt32(reader["id_Knyga"]),
-            Pavadinimas = reader["pavadinimas"].ToString()!,
-            Autorius = reader["autorius"].ToString()!,
-            Reitingas = Convert.ToDouble(reader["reitingas"]),
-            Kaina = Convert.ToDouble(reader["kaina"]),
-            Ilgis = Convert.ToDouble(reader["ilgis"]),
-            Plotis = Convert.ToDouble(reader["plotis"]),
-            Aukstis = Convert.ToDouble(reader["aukštis"]),
-            Statusas = (Knygos_statusas)Convert.ToInt32(reader["statusas"]),
-        };
         
-        await reader.CloseAsync();
         return Ok(book);
     }
 
-    [HttpPost("get-books")]
-    public async Task<ActionResult<List<Book>>> GetBooks([FromBody] GetBooksRequest request)
+    [HttpPost("find-unregistered-books")]
+    public async Task<IActionResult> FindUnregisteredBooks([FromBody] GetBooksRequest request)
     {
-        var books = new List<Book>();
-        
-        await _connection.OpenAsync();
-        string query = "SELECT * FROM knyga WHERE statusas = @status";
-        var command = new MySqlCommand(query, _connection);
-        command.Parameters.AddWithValue("@status", request.Status);
-        var reader = await command.ExecuteReaderAsync();
-        
-        while (await reader.ReadAsync())
-        {
-            Book book = new Book
-            {
-                Id = Convert.ToInt32(reader["id_Knyga"]),
-                Pavadinimas = reader["pavadinimas"].ToString()!,
-                Autorius = reader["autorius"].ToString()!,
-                Reitingas = Convert.ToDouble(reader["reitingas"]),
-                Kaina = Convert.ToDouble(reader["kaina"]),
-                Ilgis = Convert.ToDouble(reader["ilgis"]),
-                Plotis = Convert.ToDouble(reader["plotis"]),
-                Aukstis = Convert.ToDouble(reader["aukštis"]),
-                Statusas = (Knygos_statusas)Convert.ToInt32(reader["statusas"]),
-            };
-            
-            books.Add(book);
-        }
-        await reader.CloseAsync();
+        List<Book> books = await _context.Knyga
+            .AsNoTracking()
+            .Where(b => b.Statusas == (Knygos_statusas)request.Status)
+            .ToListAsync();
+        return Ok(books);
+    }
+
+    [HttpPost("find-books")]
+    public async Task<IActionResult> FindBooks([FromBody] GetBooksRequest request)
+    {
+        List<Book> books = await _context.Knyga
+            .AsNoTracking()
+            .Where(b => b.Statusas == (Knygos_statusas)request.Status)
+            .ToListAsync();
         return Ok(books);
     }
 
     [HttpPost("register-book")]
     public async Task<IActionResult> RegisterBook([FromBody] BookIdDTO bookId){
-        var command = new MySqlCommand("SELECT * FROM knyga WHERE id_Knyga = @id AND statusas = 4", _connection);
-        command.Parameters.AddWithValue("@id", bookId.Id);
-        await _connection.OpenAsync();
-        var reader = await command.ExecuteReaderAsync();
-        if (!reader.HasRows)
-        {
-            await reader.CloseAsync();
-            return NotFound($"Unregistered book with ID {bookId.Id} not found");
-        }
-        await reader.CloseAsync();
 
-        string query = "UPDATE knyga SET statusas = 5 WHERE id_Knyga = @id";
-        command = new MySqlCommand(query, _connection);
-        command.Parameters.AddWithValue("@id", bookId.Id);
-        await command.ExecuteReaderAsync();
+        var book = await _context.Knyga.FirstOrDefaultAsync(b => b.id_Knyga == bookId.Id);
+        if (book == null)
+        {
+            return NotFound($"Book with ID {bookId.Id} not found");
+        }
+        if(book.Statusas != Knygos_statusas.Neuzregistruota)
+        {
+            return BadRequest($"Book with ID {bookId.Id} is not unregistered");
+        }
+
+        book.Statusas = Knygos_statusas.Uzregistruota;
+        _context.Knyga.Update(book);
+        _context.SaveChanges();
         return Ok("Book registered successfully");
     }
 
-    [HttpPost("delete")]
-    public async Task<IActionResult> DeleteBook([FromBody] BookIdDTO bookId)
+    [HttpDelete("delete")]
+    public async Task<IActionResult> Delete([FromBody] BookIdDTO bookId)
     {
-        var command = new MySqlCommand("SELECT * FROM knyga WHERE id_Knyga = @id", _connection);
-        command.Parameters.AddWithValue("@id", bookId.Id);
-        await _connection.OpenAsync();
-        var reader = await command.ExecuteReaderAsync();
-        if (!reader.HasRows)
+        var book = await _context.Knyga.FirstOrDefaultAsync(b => b.id_Knyga == bookId.Id);
+        if (book == null)
         {
-            await reader.CloseAsync();
             return NotFound($"Book with ID {bookId.Id} not found");
         }
-        await reader.CloseAsync();
-
-        command = new MySqlCommand("DELETE FROM knyga WHERE id_Knyga = @id", _connection);
-        command.Parameters.AddWithValue("@id", bookId.Id);
-        await command.ExecuteNonQueryAsync();
-        return Ok("Book deleted");
+        _context.Knyga.Remove(book);
+        _context.SaveChanges();
+        return Ok();
     }
 
-    [HttpPut("update-book")]
-    public async Task<IActionResult> UpdateBook([FromBody] BookUpdateDTO bookUpdate)
+    [HttpPost("edit-book")]
+    public async Task<IActionResult> EditBook([FromBody] BookUpdateDTO bookUpdate)
     {
-        var command = new MySqlCommand("SELECT * FROM knyga WHERE id_Knyga = @id", _connection);
-        command.Parameters.AddWithValue("@id", bookUpdate.Id);
-        await _connection.OpenAsync();
-        var reader = await command.ExecuteReaderAsync();
-        if (!reader.HasRows)
+        var book = await _context.Knyga.FirstOrDefaultAsync(b => b.id_Knyga == bookUpdate.Id);
+        if (book == null)
         {
-            await reader.CloseAsync();
             return NotFound($"Book with ID {bookUpdate.Id} not found");
         }
         if(bookUpdate.Reitingas < 0 || bookUpdate.Reitingas > 10)
         {
-            await reader.CloseAsync();
             return BadRequest(new { message = "Reitingas turi būti tarp 0 ir 10" });
         }
+        book.Reitingas = bookUpdate.Reitingas;
+        book.Kaina = bookUpdate.Kaina;
+        book.Statusas = (Knygos_statusas)bookUpdate.Statusas;
 
-        await reader.CloseAsync();
-        command = new MySqlCommand(@"
-            UPDATE knyga 
-            SET reitingas = @reitingas,
-                kaina = @kaina,
-                statusas = @statusas
-            WHERE id_Knyga = @id", _connection);
-            
-        command.Parameters.AddWithValue("@reitingas", bookUpdate.Reitingas);
-        command.Parameters.AddWithValue("@kaina", bookUpdate.Kaina);
-        command.Parameters.AddWithValue("@statusas", bookUpdate.Statusas);
-        command.Parameters.AddWithValue("@id", bookUpdate.Id);
-        await command.ExecuteNonQueryAsync();
+        _context.Knyga.Update(book);
+        _context.SaveChanges();
         return Ok("Book updated successfully");
     }
 }

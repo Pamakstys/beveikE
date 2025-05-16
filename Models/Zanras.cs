@@ -1,5 +1,8 @@
+using System.ComponentModel.DataAnnotations;
+
 public class Zanras
 {
-    public int Id { get; set; }
+    [Key]
+    public int id_Zanras { get; set; }
     public string Pavadinimas { get; set; } = null!;
 }
