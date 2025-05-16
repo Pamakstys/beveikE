@@ -1,4 +1,9 @@
-using MySqlConnector;
+using Microsoft.EntityFrameworkCore;
+using beveikE_backend.Models;
+using Microsoft.IdentityModel.Tokens;
+
+
+
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -15,7 +20,13 @@ builder.Services.AddCors(options =>
                .AllowAnyHeader());
 });
 
-builder.Services.AddMySqlDataSource(builder.Configuration.GetConnectionString("Default")!);
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseMySql(
+        builder.Configuration.GetConnectionString("Default"),
+        ServerVersion.AutoDetect(builder.Configuration.GetConnectionString("Default"))
+    ));
+
+// builder.Services.AddMySqlDataSource(builder.Configuration.GetConnectionString("Default")!);
 
 var app = builder.Build();
 
