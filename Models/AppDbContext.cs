@@ -14,6 +14,7 @@ public class AppDbContext : DbContext
     public DbSet<Client> Klientas { get; set; }
     public DbSet<Worker> Darbuotojas { get; set; }
     public DbSet<Admin> Administratorius { get; set; }
+    public DbSet<Bookcase> Lentyna { get; set; }
  
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -280,6 +280,7 @@ CREATE TABLE Bauda
 (
 	Suma double(10,2),
 	Tipas integer,
+	apmoketa boolean,
 	id_Bauda integer NOT NULL AUTO_INCREMENT,
 	fk_Klientasid_Naudotojas integer NOT NULL,
 	fk_Užsakymasid_Užsakymas integer NOT NULL,

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace beveikE_backend.Models;
 
@@ -14,7 +15,11 @@ public class Book
     public double? Ilgis { get; set; }
     public double? Plotis { get; set; }
     public double? Aukštis { get; set; }
-    public Knygos_statusas? Statusas { get; set; } 
+    public Knygos_statusas? Statusas { get; set; }
+
+    [ForeignKey("Lentyna")]
+    public int? fk_Lentynaid_Lentyna { get; set; }
+    public Bookcase? Lentyna { get; set; }
 }
 public enum Knygos_statusas
 {

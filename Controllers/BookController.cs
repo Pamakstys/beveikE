@@ -11,7 +11,8 @@ using MySqlConnector;
 
 [ApiController]
 [Route("api/books")]
-public class BookController : ControllerBase{
+public class BookController : ControllerBase
+{
     private readonly AppDbContext _context;
     public BookController(AppDbContext context)
     {
@@ -19,13 +20,14 @@ public class BookController : ControllerBase{
     }
 
     [HttpPost("find-book")]
-    public async Task<IActionResult> FindBook([FromBody] BookIdDTO bookId){
+    public async Task<IActionResult> FindBook([FromBody] BookIdDTO bookId)
+    {
         var book = await _context.Knyga.FirstOrDefaultAsync(b => b.id_Knyga == bookId.Id);
         if (book == null)
         {
             return NotFound($"Book with ID {bookId.Id} not found");
         }
-        
+
         return Ok(book);
     }
 
@@ -50,14 +52,15 @@ public class BookController : ControllerBase{
     }
 
     [HttpPost("register-book")]
-    public async Task<IActionResult> RegisterBook([FromBody] BookIdDTO bookId){
+    public async Task<IActionResult> RegisterBook([FromBody] BookIdDTO bookId)
+    {
 
         var book = await _context.Knyga.FirstOrDefaultAsync(b => b.id_Knyga == bookId.Id);
         if (book == null)
         {
             return NotFound($"Book with ID {bookId.Id} not found");
         }
-        if(book.Statusas != Knygos_statusas.Neuzregistruota)
+        if (book.Statusas != Knygos_statusas.Neuzregistruota)
         {
             return BadRequest($"Book with ID {bookId.Id} is not unregistered");
         }
@@ -89,7 +92,7 @@ public class BookController : ControllerBase{
         {
             return NotFound($"Book with ID {bookUpdate.Id} not found");
         }
-        if(bookUpdate.Reitingas < 0 || bookUpdate.Reitingas > 10)
+        if (bookUpdate.Reitingas < 0 || bookUpdate.Reitingas > 10)
         {
             return BadRequest(new { message = "Reitingas turi būti tarp 0 ir 10" });
         }
@@ -101,4 +104,22 @@ public class BookController : ControllerBase{
         _context.SaveChanges();
         return Ok("Book updated successfully");
     }
+
+    // [HttpPost("verify-book")]
+    // public async IActionResult VerifyQrCodeReply([FromBody] BookIdDTO bookId)
+    // {
+    //     var book = await _context.Knyga.FirstOrDefaultAsync(b => b.id_Knyga == bookId.Id);
+    //     if (book == null)
+    //     {
+    //         return NotFound($"Book with ID {bookId.Id} not found");
+    //     }
+    //     if (book.Statusas != Knygos_statusas.Uzregistruota)
+    //     {
+    //         return BadRequest($"Book with ID {bookId.Id} is not registered");
+    //     }
+
+
+
+    //     await _bookcaseController.getCompatibleBookcases(bookId);
+    // }
 }
