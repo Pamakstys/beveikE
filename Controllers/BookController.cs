@@ -1,0 +1,104 @@
+namespace beveikE_backend.Controllers;
+
+using beveikE_backend.DTO;
+using beveikE_backend.Models;
+using Microsoft.AspNetCore.Http.Metadata;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using MySqlConnector;
+
+
+[ApiController]
+[Route("api/books")]
+public class BookController : ControllerBase{
+    private readonly AppDbContext _context;
+    public BookController(AppDbContext context)
+    {
+        _context = context;
+    }
+
+    [HttpPost("find-book")]
+    public async Task<IActionResult> FindBook([FromBody] BookIdDTO bookId){
+        var book = await _context.Knyga.FirstOrDefaultAsync(b => b.id_Knyga == bookId.Id);
+        if (book == null)
+        {
+            return NotFound($"Book with ID {bookId.Id} not found");
+        }
+        
+        return Ok(book);
+    }
+
+    [HttpPost("find-unregistered-books")]
+    public async Task<IActionResult> FindUnregisteredBooks([FromBody] GetBooksRequest request)
+    {
+        List<Book> books = await _context.Knyga
+            .AsNoTracking()
+            .Where(b => b.Statusas == (Knygos_statusas)request.Status)
+            .ToListAsync();
+        return Ok(books);
+    }
+
+    [HttpPost("find-books")]
+    public async Task<IActionResult> FindBooks([FromBody] GetBooksRequest request)
+    {
+        List<Book> books = await _context.Knyga
+            .AsNoTracking()
+            .Where(b => b.Statusas == (Knygos_statusas)request.Status)
+            .ToListAsync();
+        return Ok(books);
+    }
+
+    [HttpPost("register-book")]
+    public async Task<IActionResult> RegisterBook([FromBody] BookIdDTO bookId){
+
+        var book = await _context.Knyga.FirstOrDefaultAsync(b => b.id_Knyga == bookId.Id);
+        if (book == null)
+        {
+            return NotFound($"Book with ID {bookId.Id} not found");
+        }
+        if(book.Statusas != Knygos_statusas.Neuzregistruota)
+        {
+            return BadRequest($"Book with ID {bookId.Id} is not unregistered");
+        }
+
+        book.Statusas = Knygos_statusas.Uzregistruota;
+        _context.Knyga.Update(book);
+        _context.SaveChanges();
+        return Ok("Book registered successfully");
+    }
+
+    [HttpDelete("delete")]
+    public async Task<IActionResult> Delete([FromBody] BookIdDTO bookId)
+    {
+        var book = await _context.Knyga.FirstOrDefaultAsync(b => b.id_Knyga == bookId.Id);
+        if (book == null)
+        {
+            return NotFound($"Book with ID {bookId.Id} not found");
+        }
+        _context.Knyga.Remove(book);
+        _context.SaveChanges();
+        return Ok();
+    }
+
+    [HttpPost("edit-book")]
+    public async Task<IActionResult> EditBook([FromBody] BookUpdateDTO bookUpdate)
+    {
+        var book = await _context.Knyga.FirstOrDefaultAsync(b => b.id_Knyga == bookUpdate.Id);
+        if (book == null)
+        {
+            return NotFound($"Book with ID {bookUpdate.Id} not found");
+        }
+        if(bookUpdate.Reitingas < 0 || bookUpdate.Reitingas > 10)
+        {
+            return BadRequest(new { message = "Reitingas turi būti tarp 0 ir 10" });
+        }
+        book.Reitingas = bookUpdate.Reitingas;
+        book.Kaina = bookUpdate.Kaina;
+        book.Statusas = (Knygos_statusas)bookUpdate.Statusas;
+
+        _context.Knyga.Update(book);
+        _context.SaveChanges();
+        return Ok("Book updated successfully");
+    }
+}
