@@ -10,9 +10,13 @@ public class AppDbContext : DbContext
 
     public DbSet<Book> Knyga { get; set; }
     public DbSet<Zanras> Žanras { get; set; }
-
-    protected override void OnModelCreating(ModelBuilder modelBuilder) 
+    public DbSet<User> Naudotojas { get; set; }
+    public DbSet<Client> Klientas { get; set; }
+    public DbSet<Worker> Darbuotojas { get; set; }
+    public DbSet<Admin> Administratorius { get; set; }
+ 
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-       base.OnModelCreating(modelBuilder);
+        base.OnModelCreating(modelBuilder);
     }
 }
