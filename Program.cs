@@ -2,9 +2,6 @@ using Microsoft.EntityFrameworkCore;
 using beveikE_backend.Models;
 using Microsoft.IdentityModel.Tokens;
 
-
-
-
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
@@ -25,8 +22,6 @@ builder.Services.AddDbContext<AppDbContext>(options =>
         builder.Configuration.GetConnectionString("Default"),
         ServerVersion.AutoDetect(builder.Configuration.GetConnectionString("Default"))
     ));
-
-// builder.Services.AddMySqlDataSource(builder.Configuration.GetConnectionString("Default")!);
 
 var app = builder.Build();
 
