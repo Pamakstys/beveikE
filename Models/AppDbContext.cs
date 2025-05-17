@@ -14,8 +14,12 @@ public class AppDbContext : DbContext
     public DbSet<Client> Klientas { get; set; }
     public DbSet<Worker> Darbuotojas { get; set; }
     public DbSet<Admin> Administratorius { get; set; }
+    public DbSet<Bookcase> Lentyna { get; set; }
+    public DbSet<Order> Užsakymas { get; set; }
+    public DbSet<Fine> Bauda { get; set; }
     public DbSet<KnygosKomentaras> Komentaras { get; set; }
     public DbSet<Megsta> Mėgsta { get; set; }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         //modelBuilder.Entity<Megsta>().HasNoKey();
