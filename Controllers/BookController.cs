@@ -104,8 +104,8 @@ public class BookController : ControllerBase
         _context.SaveChanges();
         return Ok("Book updated successfully");
     }
-    
-// Pridėti komentarą
+
+    // Pridėti komentarą
     [HttpPost("{id}/PridetiKomentara")]
     public async Task<IActionResult> PridetiKomentara([FromRoute] int id, [FromBody] KomentarasDTO dto)
     {
@@ -139,7 +139,7 @@ public class BookController : ControllerBase
         return Ok(komentaras);
     }
 
-// Gauti visus komentarus
+    // Gauti visus komentarus
     [HttpGet("{id}/GautiKomentarus")]
     public async Task<IActionResult> GautiKomentarus([FromRoute] int id)
     {
@@ -148,20 +148,59 @@ public class BookController : ControllerBase
             .Where(k => k.fk_Knygaid_Knyga == id)
             .OrderByDescending(k => k.id_Komentaras)
             .ToListAsync();
-            foreach (var k in komentaras)
+        foreach (var k in komentaras)
+        {
+            var user = await _context.Klientas.FirstOrDefaultAsync(u => u.id_Naudotojas == k.fk_Klientasid_Naudotojas);
+            if (user != null)
             {
-                var user = await _context.Klientas.FirstOrDefaultAsync(u => u.id_Naudotojas == k.fk_Klientasid_Naudotojas);
-                if (user != null)
+                komentarai.Add(new getCommentsDTO
                 {
-                    komentarai.Add(new getCommentsDTO
-                    {
-                        Id = k.id_Komentaras,
-                        Tekstas = k.tekstas,
-                        Vartotojas = user.Vardas + " " + user.Pavardė
-                    });
-                }
+                    Id = k.id_Komentaras,
+                    Tekstas = k.tekstas,
+                    Vartotojas = user.Vardas + " " + user.Pavardė
+                });
             }
+        }
         return Ok(komentarai);
     }
+    [HttpPost("add-favourite")]
+    public async Task<IActionResult> AddFavourite([FromBody] FavouriteDTO dto)
+    {
+        var book = await _context.Knyga.FirstOrDefaultAsync(b => b.id_Knyga == dto.BookId);
+        var user = await _context.Klientas.FirstOrDefaultAsync(u => u.id_Naudotojas == dto.UserId);
 
+        if (book == null || user == null)
+            return NotFound("Book or user not found.");
+
+        var existing = await _context.Mėgsta.FirstOrDefaultAsync(m =>
+            m.fk_Knygaid_Knyga == dto.BookId && m.fk_Klientasid_Naudotojas == dto.UserId);
+
+        if (existing != null)
+            return BadRequest("Book already in favourites.");
+
+        var favourite = new Megsta
+        {
+            fk_Knygaid_Knyga = dto.BookId,
+            fk_Klientasid_Naudotojas = dto.UserId
+        };
+
+        _context.Mėgsta.Add(favourite);
+        await _context.SaveChangesAsync();
+
+        return Ok("Book added to favourites.");
+    }
+    [HttpGet("favourites/{userId}")]
+    public async Task<IActionResult> GetFavourites([FromRoute] int userId)
+    {
+        var user = await _context.Klientas.FirstOrDefaultAsync(u => u.id_Naudotojas == userId);
+        if (user == null)
+            return NotFound("Vartotojas nerastas.");
+
+        var favouriteBookIds = await _context.Mėgsta
+            .Where(m => m.fk_Klientasid_Naudotojas == userId)
+            .Select(m => m.fk_Knygaid_Knyga)
+            .ToListAsync();
+
+        return Ok(favouriteBookIds);
+    }
 }
