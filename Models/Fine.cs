@@ -9,7 +9,7 @@ public class Fine
     public int Id_Bauda { get; set; }
     public int? Tipas { get; set; }
     public bool? Apmoketa { get; set; }
-    public int? Suma { get; set; }
+    public decimal? Suma { get; set; }
 
     [ForeignKey("Klientas")]
     public int fk_Klientasid_Naudotojas { get; set; }

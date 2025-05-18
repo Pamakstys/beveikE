@@ -23,6 +23,8 @@ builder.Services.AddDbContext<AppDbContext>(options =>
         ServerVersion.AutoDetect(builder.Configuration.GetConnectionString("Default"))
     ));
 
+builder.Services.AddHostedService<FineCalculationHostedService>();
+
 var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
