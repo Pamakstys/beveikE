@@ -40,7 +40,7 @@ public class OrderController : ControllerBase
             var order = new Order
             {
                 PA_data = DateTime.Now,
-                Būsena = Užsakymo_būsena.Laukiama,
+                būsena = Užsakymo_būsena.Laukiama,
                 fk_Klientasid_Naudotojas = request.ClientId,
                 fk_Knygaid_Knyga = request.BookId,
                 Klientas = client,
@@ -68,16 +68,16 @@ public class OrderController : ControllerBase
             {
                 var compatibleOrders = await _context.Užsakymas
                     .Include(o => o.Knyga)
-                    .Where(o => o.Būsena != null &&
-                                (Užsakymo_būsena)o.Būsena == Užsakymo_būsena.Baigta &&
+                    .Where(o => o.būsena != null &&
+                                (Užsakymo_būsena)o.būsena == Užsakymo_būsena.Baigta &&
                                 o.Knyga.Pavadinimas == book.Pavadinimas &&
                                 o.Knyga.Autorius == book.Autorius)
                     .ToListAsync();
                 System.Console.WriteLine(compatibleOrders.Count);
                 var waitingOrders = await _context.Užsakymas
                     .Include(o => o.Knyga)
-                    .Where(o => o.Būsena != null &&
-                                (Užsakymo_būsena)o.Būsena == Užsakymo_būsena.Laukiama &&
+                    .Where(o => o.būsena != null &&
+                                (Užsakymo_būsena)o.būsena == Užsakymo_būsena.Laukiama &&
                                 o.Knyga.Pavadinimas == book.Pavadinimas &&
                                 o.Knyga.Autorius == book.Autorius)
                     .ToListAsync();
@@ -120,7 +120,7 @@ public class OrderController : ControllerBase
                 // PA_data = DateTime.Now.AddDays(7),
                 Pabaigos_data = DateTime.Now.AddDays(15),
                 Ar_pratęstas = false,
-                Būsena = Užsakymo_būsena.Aktyvi,
+                būsena = Užsakymo_būsena.Aktyvi,
                 fk_Klientasid_Naudotojas = request.ClientId,
                 fk_Knygaid_Knyga = request.BookId,
                 Klientas = client,
@@ -129,6 +129,7 @@ public class OrderController : ControllerBase
             book.Likutis = 0;
             var lentyna = book.fk_Lentynaid_Lentyna;
             book.fk_Lentynaid_Lentyna = null;
+            book.Statusas = Knygos_statusas.Uzsakyta;
             _context.Knyga.Update(book);
             _context.Užsakymas.Add(order);
             await _context.SaveChangesAsync();
@@ -205,7 +206,7 @@ public class OrderController : ControllerBase
         {
             return Unauthorized(new { message = "Unauthorized" });
         }
-        if (order.Būsena != Užsakymo_būsena.Laukiama)
+        if (order.būsena != Užsakymo_būsena.Laukiama)
         {
             return BadRequest(new { message = "Cannot delete order" });
         }
@@ -232,7 +233,7 @@ public class OrderController : ControllerBase
             return Unauthorized(new { message = "Unauthorized" });
         }
 
-        if (order.Būsena != Užsakymo_būsena.Aktyvi)
+        if (order.būsena != Užsakymo_būsena.Aktyvi)
         {
             return BadRequest(new { message = "Cannot return book" });
         }
@@ -277,11 +278,12 @@ public class OrderController : ControllerBase
 
         //TODO: Perleisti knyga rezervacijoms
 
-        order.Būsena = Užsakymo_būsena.Baigta;
+        order.būsena = Užsakymo_būsena.Baigta;
         order.Pabaigos_data = DateTime.Now;
         order.Knyga.Likutis = 1;
         book.fk_Lentynaid_Lentyna = bookcase.id_Lentyna;
         book.Lentyna = bookcase;
+        book.Statusas = Knygos_statusas.Laisva; // TODO: padaryti busena i grazinta
         _context.Užsakymas.Update(order);
         _context.Knyga.Update(book);
         _context.Knyga.Update(order.Knyga);

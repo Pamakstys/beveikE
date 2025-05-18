@@ -19,12 +19,16 @@ public class AppDbContext : DbContext
     public DbSet<Fine> Bauda { get; set; }
     public DbSet<KnygosKomentaras> Komentaras { get; set; }
     public DbSet<Megsta> Mėgsta { get; set; }
+    public DbSet<Turi> Turi { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         //modelBuilder.Entity<Megsta>().HasNoKey();
         modelBuilder.Entity<Megsta>()
         .HasKey(m => new { m.fk_Knygaid_Knyga, m.fk_Klientasid_Naudotojas });
+        base.OnModelCreating(modelBuilder);
+         modelBuilder.Entity<Turi>()
+        .HasKey(m => new { m.fk_Knygaid_Knyga, m.fk_Žanrasid_Žanras});
         base.OnModelCreating(modelBuilder);
     }
 }

@@ -12,7 +12,7 @@ public class Order
     public DateTime? PA_data { get; set; }
     public DateTime? Pabaigos_data { get; set; }
     public bool? Ar_pratęstas { get; set; }
-    public Užsakymo_būsena? Būsena { get; set; }
+    public Užsakymo_būsena? būsena { get; set; }
 
     [ForeignKey("Klientas")]
     public int fk_Klientasid_Naudotojas { get; set; }

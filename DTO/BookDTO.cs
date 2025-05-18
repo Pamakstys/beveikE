@@ -16,3 +16,8 @@ public class GetBooksRequest
 {
     public int Status { get; set; }
 }
+public class BookRecommendationDTO
+{
+    public string Title { get; set; }
+    public int Score { get; set; }
+}
