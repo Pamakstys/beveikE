@@ -19,8 +19,8 @@ public class FineController : ControllerBase
         _context = context;
     }
 
-    [HttpPost("check-fines")]
-    public async Task<IActionResult> CheckFines([FromBody] UserIdDTO request)
+    [HttpPost("find-user-fines")]
+    public async Task<IActionResult> FindUserFines([FromBody] UserIdDTO request)
     {
         var fines = await _context.Bauda
             .AsNoTracking()
@@ -106,5 +106,81 @@ public class FineController : ControllerBase
         return 1 + paidFines * 0.15m;
     }
 
+    [HttpPost("add-damaged-fine")]
+    public async Task<IActionResult> AddFineForDamagedBook([FromBody] FineCreateDTO dto)
+    {
+        var order = await _context.Užsakymas
+            .Include(o => o.Knyga)
+            .FirstOrDefaultAsync(o => o.Id_Užsakymas == dto.OrderId);
+
+        if (order == null)
+            return NotFound("Užsakymas nerastas");
+
+        var existingFine = await _context.Bauda
+            .FirstOrDefaultAsync(b => b.fk_Užsakymasid_Užsakymas == dto.OrderId);
+
+        if (existingFine != null)
+            return BadRequest("Šiam užsakymui bauda jau priskirta");
+
+        var book = order.Knyga;
+        if (book == null)
+            return NotFound("Knyga nerasta");
+
+        double fineAmount = (book.Kaina ?? 0.0) + ((book.Kaina ?? 0.0) * 0.15);
+
+        var fine = new Fine
+        {
+            fk_Užsakymasid_Užsakymas = dto.OrderId,
+            fk_Klientasid_Naudotojas = order.fk_Klientasid_Naudotojas,
+            Suma = (decimal)fineAmount,
+            Apmoketa = false,
+            Tipas = (int)Baudos_Tipas.Sugadinta_knyga
+        };
+
+        _context.Bauda.Add(fine);
+        await _context.SaveChangesAsync();
+
+        return Ok(new { message = "Bauda sėkmingai priskirta", suma = fineAmount });
+    }
+    [HttpPost("add-fine-to-user")]
+    public async Task<IActionResult> AddFineToUserById([FromBody] FineAssignDTO request)
+    {
+        var order = await _context.Užsakymas
+            .Include(o => o.Knyga)
+            .FirstOrDefaultAsync(o => o.Id_Užsakymas == request.OrderId);
+
+        if (order == null)
+            return NotFound("Užsakymas nerastas");
+
+        var fineAmount = (decimal)(order.Knyga.Kaina * 1.015);
+
+        var fine = new Fine
+        {
+            fk_Klientasid_Naudotojas = order.fk_Klientasid_Naudotojas,
+            fk_Užsakymasid_Užsakymas = order.Id_Užsakymas,
+            Suma = fineAmount,
+            Tipas = (int)Baudos_Tipas.Sugadinta_knyga,
+            Apmoketa = false
+        };
+
+        _context.Bauda.Add(fine);
+        await _context.SaveChangesAsync();
+
+        return Ok(new { message = "Bauda už sugadintą knygą priskirta.", suma = fineAmount });
+    }
+
+    [HttpGet("get-fine/{orderId}")]
+    public async Task<IActionResult> GetFine(int orderId)
+    {
+        var order = await _context.Užsakymas
+            .Include(o => o.Knyga)
+            .FirstOrDefaultAsync(o => o.Id_Užsakymas == orderId);
+
+        if (order?.Knyga?.Kaina == null)
+            return NotFound("Užsakymas ar kaina nerasta");
+
+        var fineAmount = order.Knyga.Kaina.Value + (order.Knyga.Kaina.Value * 0.015);
+        return Ok(new { fine = fineAmount });
+    }
 
 }

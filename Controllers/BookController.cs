@@ -203,4 +203,36 @@ public class BookController : ControllerBase
 
         return Ok(favouriteBookIds);
     }
+
+    [HttpGet("get-unchecked-books")]
+    public async Task<IActionResult> GetUncheckedBooks()
+    {
+        var books = await _context.Knyga
+            .AsNoTracking()
+            .Where(b => b.Statusas == Knygos_statusas.Grazinta)
+            .ToListAsync();
+
+        return Ok(books);
+    }
+    [HttpDelete("delete-unchecked-book/{bookId}")]
+    public async Task<IActionResult> DeleteUncheckedBook([FromRoute] int bookId)
+    {
+        var book = await _context.Knyga.FirstOrDefaultAsync(b => b.id_Knyga == bookId);
+
+        if (book == null)
+        {
+            return NotFound("Knyga nerasta.");
+        }
+
+        if (book.Statusas != Knygos_statusas.Grazinta)
+        {
+            return BadRequest("Tik grąžintos knygos gali būti ištrintos šiuo būdu.");
+        }
+
+        _context.Knyga.Remove(book);
+        await _context.SaveChangesAsync();
+
+        return Ok("Knyga sėkmingai ištrinta.");
+    }
+
 }
