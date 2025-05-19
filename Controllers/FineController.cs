@@ -35,6 +35,78 @@ public class FineController : ControllerBase
 
         return Ok(new { message = true });
     }
+    [HttpPost("calculate-fines")]
+    public async Task<IActionResult> CalculateFines()
+    {
+        var activeOrders = await _context.Užsakymas
+            .Where(o => o.Būsena == Užsakymo_būsena.Vėluojama && o.Pabaigos_data < DateTime.Now)
+            .ToListAsync();
+        foreach (var order in activeOrders)
+        {
+            if (order.Pabaigos_data == null)
+                continue;
+
+            int daysLate = (DateTime.Now - order.Pabaigos_data.Value).Days;
+            if (daysLate <= 0)
+                continue;
+
+            decimal fine = CalculateFineByDays(daysLate);
+
+            if (daysLate > 30)
+            {
+                fine += CalculateAdditionalFine(daysLate);
+            }
+
+            fine *= CalculateByReserved(order.fk_Knygaid_Knyga);
+            fine *= CalculateByOrders(order.fk_Knygaid_Knyga);
+            fine *= CalculateByFines(order.fk_Klientasid_Naudotojas);
+
+            var newFine = new Fine
+            {
+                fk_Klientasid_Naudotojas = order.fk_Klientasid_Naudotojas,
+                fk_Užsakymasid_Užsakymas = order.Id_Užsakymas,
+                Suma = fine,
+                Tipas = (int)Baudos_Tipas.Vėluojama_grąžinti,
+                Apmoketa = false
+            };
+
+            _context.Bauda.Add(newFine);
+        }
+
+        await _context.SaveChangesAsync();
+        return Ok("success");
+    }
+    private decimal CalculateFineByDays(int daysLate)
+    {
+        return daysLate * 0.5m;
+    }
+
+    private decimal CalculateAdditionalFine(int daysLate)
+    {
+        return (decimal)Math.Pow(1.05, daysLate - 30);
+    }
+
+    private decimal CalculateByReserved(int bookId)
+    {
+        var reservedCount = _context.Užsakymas
+            .Count(o => o.fk_Knygaid_Knyga == bookId && o.Būsena == Užsakymo_būsena.Laukiama);
+        return 1 + reservedCount * 0.1m;
+    }
+
+    private decimal CalculateByOrders(int bookId)
+    {
+        var pastOrders = _context.Užsakymas
+            .Count(o => o.fk_Knygaid_Knyga == bookId && o.Užsakymo_data >= DateTime.Now.AddMonths(-3));
+        return 1 + pastOrders * 0.2m;
+    }
+
+    private decimal CalculateByFines(int clientId)
+    {
+        var paidFines = _context.Bauda
+            .Count(b => b.fk_Klientasid_Naudotojas == clientId);
+        return 1 + paidFines * 0.15m;
+    }
+
 
     [HttpPost("create")]
     public async Task<IActionResult> payFine([FromBody] PaymentRequest request)
