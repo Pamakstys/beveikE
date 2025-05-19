@@ -16,3 +16,8 @@ public class ReturnOrderDTO
     public int UserId { get; set; }
     public int BookcaseId { get; set; }
 }
+public class PaymentRequest
+{
+    public int Amount { get; set; } // Amount in cents
+    public int userid { get; set; }
+}
