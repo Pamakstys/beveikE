@@ -215,6 +215,119 @@ public class OrderController : ControllerBase
 
         return Ok();
     }
+    [HttpPost("check-book-orders")]
+    public async Task<IActionResult> CheckBookOrders([FromBody] int bookId)
+    {
+        var hasWaitingOrders = await _context.Užsakymas
+            .AnyAsync(o => o.fk_Knygaid_Knyga == bookId && o.Būsena == Užsakymo_būsena.Laukiama);
+
+        return Ok(new { hasWaitingOrders });
+    }
+
+
+    [HttpPost("find-longest-waiting-order-user")]
+    public async Task<IActionResult> FindLongestWaitingOrderUser([FromBody] int bookId)
+    {
+        var waitingOrder = await _context.Užsakymas
+            .Where(o => o.fk_Knygaid_Knyga == bookId && o.Būsena == Užsakymo_būsena.Laukiama)
+            .OrderBy(o => o.PA_data)
+            .FirstOrDefaultAsync();
+
+        if (waitingOrder == null)
+        {
+            var book = await _context.Knyga
+            .FirstOrDefaultAsync(b => b.id_Knyga == bookId);
+            if (book == null)
+            {
+                return NotFound(new { message = "Book not found" });
+
+            }
+            book.Statusas = Knygos_statusas.Laisva;
+            _context.Knyga.Update(book);
+            await _context.SaveChangesAsync();
+            return Ok(new { message = "No waiting orders" });
+        }
+        var user = await _context.Klientas
+            .FirstOrDefaultAsync(u => u.id_Naudotojas == waitingOrder.fk_Klientasid_Naudotojas);
+
+        if (user == null)
+            return NotFound(new { message = "User not found" });
+
+        return Ok(new
+        {
+            userId = user.id_Naudotojas,
+            user.Vardas,
+            user.Pavardė,
+            orderId = waitingOrder.Id_Užsakymas
+        });
+    }
+
+    [HttpPost("book-check-correct")]
+    public async Task<IActionResult> CheckBookCorrect([FromBody] int bookId)
+    {
+        var book = await _context.Knyga
+            .FirstOrDefaultAsync(b => b.id_Knyga == bookId);
+
+        if (book == null)
+            return NotFound(new { message = "Book not found" });
+
+        if (book.Statusas != Knygos_statusas.Grazinta)
+            return BadRequest(new { message = "Book is not Gražinta" });
+
+        book.Statusas = Knygos_statusas.Laisva;
+        book.Likutis = 1;
+        _context.Knyga.Update(book);
+
+
+        var waitingOrder = await _context.Užsakymas
+            .Include(o => o.Knyga)
+            .Where(o => o.Knyga.Pavadinimas == book.Pavadinimas && o.Knyga.Autorius == book.Autorius && o.Būsena == Užsakymo_būsena.Laukiama)
+            .OrderBy(o => o.PA_data)
+            .FirstOrDefaultAsync();
+
+        if (waitingOrder != null)
+        {
+            waitingOrder.Būsena = Užsakymo_būsena.Aktyvi;
+            waitingOrder.Užsakymo_data = DateTime.Now;
+            waitingOrder.Pabaigos_data = DateTime.Now.AddDays(15);
+            waitingOrder.Knyga.Likutis = 0;
+            book.Likutis = 0;
+            book.fk_Lentynaid_Lentyna = null;
+            waitingOrder.Knyga.fk_Lentynaid_Lentyna = null;
+
+            _context.Užsakymas.Update(waitingOrder);
+        }
+        await _context.SaveChangesAsync();
+
+        return Ok(new { message = "Book is available" });
+    }
+
+    [HttpPost("make-user-order-active")]
+    public async Task<IActionResult> MakeUserOrderActive([FromBody] int orderId)
+    {
+        var order = await _context.Užsakymas
+            .Include(o => o.Knyga)
+            .FirstOrDefaultAsync(o => o.Id_Užsakymas == orderId);
+
+        if (order == null)
+            return NotFound(new { message = "Order not found" });
+
+        if (order.Būsena != Užsakymo_būsena.Laukiama)
+            return BadRequest(new { message = "Order is not in waiting state" });
+
+        order.Būsena = Užsakymo_būsena.Aktyvi;
+        order.Užsakymo_data = DateTime.Now;
+        order.Pabaigos_data = DateTime.Now.AddDays(15);
+        order.Knyga.Likutis = 0;
+        order.Knyga.fk_Lentynaid_Lentyna = null;
+
+        _context.Užsakymas.Update(order);
+        _context.Knyga.Update(order.Knyga);
+        await _context.SaveChangesAsync();
+
+        return Ok(new { message = "Order successfully activated" });
+    }
+
 
     [HttpPost("return-book")]
     public async Task<IActionResult> ReturnBook([FromBody] ReturnOrderDTO request)
@@ -276,6 +389,7 @@ public class OrderController : ControllerBase
             //TODO: add fine
         }
 
+
         //TODO: Perleisti knyga rezervacijoms
 
         order.būsena = Užsakymo_būsena.Baigta;
@@ -287,6 +401,23 @@ public class OrderController : ControllerBase
         _context.Užsakymas.Update(order);
         _context.Knyga.Update(book);
         _context.Knyga.Update(order.Knyga);
+        var nextReservation = await _context.Užsakymas
+            .Where(o => o.fk_Knygaid_Knyga == book.id_Knyga && o.Būsena == Užsakymo_būsena.Laukiama)
+            .OrderBy(o => o.PA_data)
+            .FirstOrDefaultAsync();
+
+        if (nextReservation != null)
+        {
+            nextReservation.Būsena = Užsakymo_būsena.Aktyvi;
+            nextReservation.Užsakymo_data = DateTime.Now;
+            nextReservation.Pabaigos_data = DateTime.Now.AddDays(15);
+            book.Likutis = 0;
+            book.fk_Lentynaid_Lentyna = null;
+
+            _context.Užsakymas.Update(nextReservation);
+            _context.Knyga.Update(book);
+        }
+
         await _context.SaveChangesAsync();
 
         return Ok();
