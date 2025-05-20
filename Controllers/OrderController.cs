@@ -223,6 +223,7 @@ public class OrderController : ControllerBase
         return Ok(new { hasWaitingOrders });
     }
 
+
     [HttpPost("find-longest-waiting-order-user")]
     public async Task<IActionResult> FindLongestWaitingOrderUser([FromBody] int bookId)
     {
@@ -232,8 +233,19 @@ public class OrderController : ControllerBase
             .FirstOrDefaultAsync();
 
         if (waitingOrder == null)
-            return NotFound(new { message = "No waiting orders found" });
+        {
+            var book = await _context.Knyga
+            .FirstOrDefaultAsync(b => b.id_Knyga == bookId);
+            if (book == null)
+            {
+                return NotFound(new { message = "Book not found" });
 
+            }
+            book.Statusas = Knygos_statusas.Laisva;
+            _context.Knyga.Update(book);
+            await _context.SaveChangesAsync();
+            return Ok(new { message = "No waiting orders" });
+        }
         var user = await _context.Klientas
             .FirstOrDefaultAsync(u => u.id_Naudotojas == waitingOrder.fk_Klientasid_Naudotojas);
 
@@ -247,6 +259,46 @@ public class OrderController : ControllerBase
             user.Pavardė,
             orderId = waitingOrder.Id_Užsakymas
         });
+    }
+
+    [HttpPost("book-check-correct")]
+    public async Task<IActionResult> CheckBookCorrect([FromBody] int bookId)
+    {
+        var book = await _context.Knyga
+            .FirstOrDefaultAsync(b => b.id_Knyga == bookId);
+
+        if (book == null)
+            return NotFound(new { message = "Book not found" });
+
+        if (book.Statusas != Knygos_statusas.Grazinta)
+            return BadRequest(new { message = "Book is not Gražinta" });
+
+        book.Statusas = Knygos_statusas.Laisva;
+        book.Likutis = 1;
+        _context.Knyga.Update(book);
+
+
+        var waitingOrder = await _context.Užsakymas
+            .Include(o => o.Knyga)
+            .Where(o => o.Knyga.Pavadinimas == book.Pavadinimas && o.Knyga.Autorius == book.Autorius && o.Būsena == Užsakymo_būsena.Laukiama)
+            .OrderBy(o => o.PA_data)
+            .FirstOrDefaultAsync();
+
+        if (waitingOrder != null)
+        {
+            waitingOrder.Būsena = Užsakymo_būsena.Aktyvi;
+            waitingOrder.Užsakymo_data = DateTime.Now;
+            waitingOrder.Pabaigos_data = DateTime.Now.AddDays(15);
+            waitingOrder.Knyga.Likutis = 0;
+            book.Likutis = 0;
+            book.fk_Lentynaid_Lentyna = null;
+            waitingOrder.Knyga.fk_Lentynaid_Lentyna = null;
+
+            _context.Užsakymas.Update(waitingOrder);
+        }
+        await _context.SaveChangesAsync();
+
+        return Ok(new { message = "Book is available" });
     }
 
     [HttpPost("make-user-order-active")]

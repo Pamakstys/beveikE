@@ -142,17 +142,28 @@ public class FineController : ControllerBase
 
         return Ok(new { message = "Bauda sėkmingai priskirta", suma = fineAmount });
     }
+
     [HttpPost("add-fine-to-user")]
     public async Task<IActionResult> AddFineToUserById([FromBody] FineAssignDTO request)
     {
         var order = await _context.Užsakymas
             .Include(o => o.Knyga)
-            .FirstOrDefaultAsync(o => o.Id_Užsakymas == request.OrderId);
+            .Where(o => o.fk_Knygaid_Knyga == request.OrderId && o.Būsena == Užsakymo_būsena.Baigta)
+            .OrderByDescending(o => o.Užsakymo_data)
+            .FirstOrDefaultAsync();
 
         if (order == null)
-            return NotFound("Užsakymas nerastas");
+            return NotFound("Užsakymas su šia knyga nerastas");
 
-        var fineAmount = (decimal)(order.Knyga.Kaina * 1.015);
+        var existingFine = await _context.Bauda
+            .FirstOrDefaultAsync(f => f.fk_Užsakymasid_Užsakymas == order.Id_Užsakymas);
+        if (existingFine != null)
+            return BadRequest("Šiam užsakymui bauda jau priskirta");
+
+        if (order.Knyga == null || order.Knyga.Kaina == null)
+            return NotFound("Knyga ar jos kaina nerasta");
+
+        var fineAmount = (decimal)(order.Knyga.Kaina.Value * 1.015);
 
         var fine = new Fine
         {
@@ -164,10 +175,24 @@ public class FineController : ControllerBase
         };
 
         _context.Bauda.Add(fine);
+        var book = order.Knyga;
+        var newBook = _context.Knyga
+            .FirstOrDefault(b => b.id_Knyga == book.id_Knyga);
+        if (newBook != null)
+        {
+            newBook.Statusas = Knygos_statusas.Neuzregistruota;
+            _context.Knyga.Update(newBook);
+            _context.Remove(newBook);
+        }
+        else
+        {
+            return NotFound("Knyga nerasta");
+        }
         await _context.SaveChangesAsync();
 
         return Ok(new { message = "Bauda už sugadintą knygą priskirta.", suma = fineAmount });
     }
+
 
     [HttpGet("get-fine/{orderId}")]
     public async Task<IActionResult> GetFine(int orderId)
